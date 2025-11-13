@@ -1,0 +1,3 @@
+const express=require('express');const router=express.Router();const User=require('../models/User');const Course=require('../models/Course');const Video=require('../models/Video');
+router.get('/stats',async(req,res)=>{const users=await User.countDocuments();const courses=await Course.countDocuments();const videos=await Video.countDocuments();res.json({users,courses,videos});});
+module.exports=router;

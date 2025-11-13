@@ -1,0 +1,14 @@
+const express=require('express');const router=express.Router();const auth=require('../middleware/auth');const Course=require('../models/Course');const Enrollment=require('../models/Enrollment');const Transaction=require('../models/Transaction');const Activity=require('../models/Activity');
+router.post('/',auth,async(req,res)=>{const {title,description,category,price,videoIds}=req.body;if(!title) return res.status(400).json({message:'title required'});
+const course=new Course({title,description,category,price,instructorId:req.user._id,instructorName:req.user.name,videoIds:videoIds||[]}); await course.save();
+await Activity.create({userId:req.user._id,action:'Course Created',description:`${title}`});res.json(course);});
+router.get('/',async(req,res)=>{const courses=await Course.find().sort({createdAt:-1});res.json(courses);});
+router.get('/:id',async(req,res)=>{const course=await Course.findById(req.params.id).populate('videoIds');if(!course) return res.status(404).json({message:'not found'});res.json(course);});
+router.post('/:id/enroll',auth,async(req,res)=>{const course=await Course.findById(req.params.id);if(!course) return res.status(404).json({message:'not found'});
+if((req.user.credits||0) < (course.price||0)) return res.status(400).json({message:'Insufficient credits'});
+req.user.credits -= course.price; await req.user.save();
+await Enrollment.create({userId:req.user._id,courseId:course._id});
+await Transaction.create({userId:req.user._id,type:'Enrollment',amount:-course.price,description:`Enrolled ${course.title}`});
+await Activity.create({userId:req.user._id,action:'Course Enrolled',description:course.title});
+res.json({message:'enrolled'});});
+module.exports=router;

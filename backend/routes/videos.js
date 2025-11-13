@@ -1,0 +1,13 @@
+const express=require('express');const router=express.Router();const multer=require('multer');const path=require('path');const {v4:uuidv4}=require('uuid');const auth=require('../middleware/auth');
+const Video=require('../models/Video');const Transaction=require('../models/Transaction');const Activity=require('../models/Activity');
+const uploadDir = process.env.UPLOAD_DIR || path.join(__dirname,'../../uploads');
+const storage=multer.diskStorage({destination:(req,file,cb)=>cb(null,uploadDir),filename:(req,file,cb)=>cb(null, Date.now()+'-'+uuidv4()+path.extname(file.originalname))});
+const upload=multer({storage,limits:{fileSize:1024*1024*1024}});
+router.post('/',auth,upload.single('video'),async(req,res)=>{if(!req.file) return res.status(400).json({message:'No file'});
+const {title,description} = req.body; const video=new Video({title,description,filePath:req.file.path.replace(/\\\\/g,'/'),fileName:req.file.originalname,userId:req.user._id}); await video.save();
+req.user.credits = (req.user.credits || 0) + 10; await req.user.save();
+await Transaction.create({userId:req.user._id,type:'Video Upload',amount:10,description:`Uploaded ${title}`});
+await Activity.create({userId:req.user._id,action:'Video Uploaded',description:`${title}`});
+res.json(video);});
+router.get('/',auth,async(req,res)=>{const videos=await Video.find().sort({uploadedAt:-1});res.json(videos);} );
+module.exports=router;
